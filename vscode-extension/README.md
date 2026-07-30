@@ -1,35 +1,27 @@
-# VS Code extension for Bugzap
+# Bugzap for VS Code
 
-VS Code does not let you point at an arbitrary DAP adapter from `launch.json` —
-unlike nvim-dap, Zed or Helix, which do. An extension is needed to register the
-debugger type. This is that extension and it does nothing else:
-`extension.js` just returns the `bugzap --dap` command.
+Debug Zig programs with [Bugzap](https://github.com/Vidbar/Bugzap), a native
+debugger for Zig binaries — breakpoints by file:line or function name,
+watchpoints, stepping, backtraces with inline frames, and values rendered with
+Zig semantics (slices as content, tagged unions as their active variant, an
+`ArrayList` as a list).
 
-## Install
+The extension registers the `bugzap` debug type and hands VS Code the
+`bugzap --dap` command; the debugger itself does everything else.
 
-It needs no `npm install` (it has no dependencies) and no build step. Just
-copy it where VS Code looks for extensions (from the repo checkout path):
+## Requirements
 
-```powershell
-Copy-Item -Recurse -Force `
-  <repo>\vscode-extension `
-  "$env:USERPROFILE\.vscode\extensions\bugzap-0.1.0"
-```
+The `bugzap` executable, on your PATH or pointed at via **Settings →
+`bugzap.path`**. Grab it from the project's
+[releases](https://github.com/Vidbar/Bugzap/releases), or build it from source
+with `zig build`.
 
-And reload the window (`Ctrl+Shift+P` → *Developer: Reload Window*).
-
-To distribute it as a `.vsix`:
-
-```powershell
-npm install -g @vscode/vsce
-vsce package        # inside this folder
-code --install-extension bugzap-0.1.0.vsix
-```
+Windows x64 is the complete platform; Linux x64 works with some named gaps —
+the project README lists them.
 
 ## Use
 
-`bugzap.exe` has to be on the `PATH`, or otherwise set its path in
-*Settings* → `bugzap.path`. Then, `F5` with a `launch.json` like this:
+Press F5 with a `launch.json` like this:
 
 ```json
 {
@@ -41,4 +33,8 @@ code --install-extension bugzap-0.1.0.vsix
 }
 ```
 
-`request: "attach"` with `processId` works too.
+`request: "attach"` with a `processId` works too, and detaching leaves the
+program running.
+
+> Editors that let you configure a raw DAP adapter (Neovim's nvim-dap, Zed,
+> Helix) don't need this extension at all: point them at `bugzap --dap`.

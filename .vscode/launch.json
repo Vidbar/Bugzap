@@ -1,6 +1,6 @@
 {
-  // Requires the extension in vscode-extension/, which registers the "bugzap"
-  // debug type and launches `bugzap.exe --dap`. See its README to install it.
+  // Requires the "vidbar.bugzap" Marketplace extension, which registers the
+  // "bugzap" debug type and launches `bugzap.exe --dap`.
   // Editors that allow configuring a raw adapter command (Neovim's nvim-dap,
   // Zed, Helix) need no extension: point them at `bugzap --dap`.
   "version": "0.2.0",

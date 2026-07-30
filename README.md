@@ -202,9 +202,10 @@ Also `pause`, `attach`, `modules`, `setVariable`/`setExpression`,
 
 In editors that allow configuring the adapter command directly
 (nvim-dap, Zed, Helix) it works by pointing at `bugzap --dap`, nothing more. VS
-Code doesn't allow that: it needs an extension that registers the debugger type, and
-it's in [vscode-extension/](vscode-extension/) — installed by copying it, compiling
-nothing (see its [README](vscode-extension/README.md)).
+Code doesn't allow that: it needs an extension that registers the debugger type —
+install [`vidbar.bugzap`](https://marketplace.visualstudio.com/items?itemName=vidbar.bugzap)
+from the Marketplace (its source is [vscode-extension/](vscode-extension/), and
+copying that folder into `~/.vscode/extensions` works too, compiling nothing).
 
 ## Using it from VS Code (terminal mode)
 
