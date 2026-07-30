@@ -25,9 +25,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # use-cache is off deliberately: the cached Zig build artifacts carry the
+      # previous runner's paths inside their PDBs (the std source lives in a
+      # per-run temp dir), and the integration suite asserts source echoes read
+      # from those paths. A cache hit reuses a testee whose recorded std path
+      # no longer exists, and the echo silently disappears.
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
+          use-cache: false
 
       # The gates. Everything the docs promise a contributor, the pipeline
       # demands too — except the WSL half, which has no runner here.

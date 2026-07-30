@@ -15,6 +15,7 @@
 //! content rather than position.
 
 const std = @import("std");
+const builtin = @import("builtin");
 
 /// The values a case cannot write down because only the harness knows them.
 ///
@@ -90,6 +91,12 @@ const McpCase = struct {
     /// server has no process and no handles, so nothing it reports can have come
     /// from a live program.
     second: []const []const u8 = &.{},
+    /// The case pins codegen that only exists when the *build host* has
+    /// AVX-512: the Debug testee targets the native CPU, so on a machine
+    /// without it the compiler emits SSE and the pinned mnemonics are not
+    /// there to find. Skipped (with a printed reason, never silently) rather
+    /// than weakened — on a capable machine the case still pins everything.
+    requires_avx512: bool = false,
 };
 
 /// A case against the DAP surface: the one an editor drives.
@@ -1835,6 +1842,7 @@ const mcp_cases = [_]McpCase{
         // aligned across all three encodings in sequence.
         .name = "mcp: VEX and EVEX float code disassembles, aligned and named",
         .program = .debug,
+        .requires_avx512 = true,
         .requests = &.{
             \\{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"debug_launch","arguments":{"program":"{PROGRAM}"}}}
             ,
@@ -3446,8 +3454,16 @@ pub fn main(init: std.process.Init) !u8 {
         }
     }
 
+    var skips: u32 = 0;
     var mcp_passed: u32 = 0;
     for (mcp_cases) |case| {
+        if (case.requires_avx512 and
+            !std.Target.x86.featureSetHas(builtin.cpu.features, .avx512f))
+        {
+            std.debug.print("SKIP  {s}\n      this host has no AVX-512, so the native-CPU testee has no EVEX to pin\n", .{case.name});
+            skips += 1;
+            continue;
+        }
         const program = switch (case.program) {
             .debug => programs.debug,
             .release => programs.release,
@@ -3503,11 +3519,23 @@ pub fn main(init: std.process.Init) !u8 {
         }
     }
 
-    std.debug.print("\n{d} passed, {d} known gaps, {d} failed\n", .{
-        cases.len + mcp_cases.len + dap_cases.len + attach_cases.len + dump_cases.len - failures - gaps,
-        gaps,
-        failures,
-    });
+    // Skips are named in the summary, never folded into "passed": a case that
+    // did not run has proven nothing, and a green line that hides one is the
+    // silent cap this suite exists to forbid.
+    if (skips > 0) {
+        std.debug.print("\n{d} passed, {d} known gaps, {d} skipped, {d} failed\n", .{
+            cases.len + mcp_cases.len + dap_cases.len + attach_cases.len + dump_cases.len - failures - gaps - skips,
+            gaps,
+            skips,
+            failures,
+        });
+    } else {
+        std.debug.print("\n{d} passed, {d} known gaps, {d} failed\n", .{
+            cases.len + mcp_cases.len + dap_cases.len + attach_cases.len + dump_cases.len - failures - gaps,
+            gaps,
+            failures,
+        });
+    }
     return if (failures == 0) 0 else 1;
 }
 
