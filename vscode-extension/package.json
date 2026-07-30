@@ -1,0 +1,90 @@
+{
+  "name": "bugzap",
+  "displayName": "Bugzap",
+  "description": "Native debugger for Zig binaries (Windows x64), over DAP.",
+  "version": "0.1.0",
+  "publisher": "bugzap",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Debuggers"],
+  "main": "./extension.js",
+  "activationEvents": ["onDebug"],
+  "contributes": {
+    "configuration": {
+      "title": "Bugzap",
+      "properties": {
+        "bugzap.path": {
+          "type": "string",
+          "default": "bugzap",
+          "description": "Path to the bugzap executable. If it is just a name, it is looked up on the PATH."
+        }
+      }
+    },
+    "breakpoints": [{ "language": "zig" }],
+    "debuggers": [
+      {
+        "type": "bugzap",
+        "label": "Bugzap",
+        "languages": ["zig"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Executable to debug.",
+                "default": "${workspaceFolder}/zig-out/bin/${workspaceFolderBasename}.exe"
+              },
+              "args": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Arguments for the program.",
+                "default": []
+              }
+            }
+          },
+          "attach": {
+            "required": ["processId"],
+            "properties": {
+              "processId": {
+                "type": ["number", "string"],
+                "description": "PID of the process to attach to."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "bugzap",
+            "request": "launch",
+            "name": "Debug (zig build)",
+            "program": "${workspaceFolder}/zig-out/bin/${workspaceFolderBasename}.exe",
+            "args": []
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Bugzap: launch",
+            "description": "Launches a Zig executable under the debugger.",
+            "body": {
+              "type": "bugzap",
+              "request": "launch",
+              "name": "${1:Debug}",
+              "program": "^\"\\${workspaceFolder}/zig-out/bin/${2:program}.exe\"",
+              "args": []
+            }
+          },
+          {
+            "label": "Bugzap: attach",
+            "description": "Attaches to an already running process.",
+            "body": {
+              "type": "bugzap",
+              "request": "attach",
+              "name": "${1:Attach}",
+              "processId": "^\"\\${command:PickProcess}\""
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

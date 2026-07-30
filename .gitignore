@@ -1,0 +1,8 @@
+# Zig build artifacts
+.zig-cache/
+zig-out/
+
+# Debug info produced next to the binaries
+*.pdb
+*.obj
+*.exe

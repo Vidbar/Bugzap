@@ -1,0 +1,50 @@
+{
+  // Note: with the DAP adapter working, F5 (see launch.json) is the normal
+  // way to debug. These tasks remain for the terminal REPL.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "zig build",
+      "type": "shell",
+      "command": "zig build",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "debug testee",
+      "type": "shell",
+      "command": "${workspaceFolder}/zig-out/bin/bugzap.exe",
+      "args": ["${workspaceFolder}/zig-out/bin/testee.exe"],
+      "dependsOn": "zig build",
+      "problemMatcher": [],
+      "presentation": {
+        // A dedicated, focused panel: the REPL needs real stdin.
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "debug this project",
+      "detail": "Build the current workspace, then debug its main artifact",
+      "type": "shell",
+      "command": "bugzap.exe",
+      "args": ["${workspaceFolder}/zig-out/bin/${input:exeName}"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "exeName",
+      "type": "promptString",
+      "description": "Executable name inside zig-out/bin (e.g. myapp.exe)"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  // Requires the extension in vscode-extension/, which registers the "bugzap"
+  // debug type and launches `bugzap.exe --dap`. See its README to install it.
+  // Editors that allow configuring a raw adapter command (Neovim's nvim-dap,
+  // Zed, Helix) need no extension: point them at `bugzap --dap`.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "bugzap",
+      "request": "launch",
+      "name": "Debug testee",
+      "program": "${workspaceFolder}/zig-out/bin/testee.exe",
+      "preLaunchTask": "zig build"
+    },
+    {
+      "type": "bugzap",
+      "request": "launch",
+      "name": "Debug current project",
+      "program": "${workspaceFolder}/zig-out/bin/${input:exeName}"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "exeName",
+      "type": "promptString",
+      "description": "Executable name inside zig-out/bin (e.g. myapp.exe)"
+    }
+  ]
+}
