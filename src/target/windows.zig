@@ -497,16 +497,40 @@ fn modulePath(self: *Self, base: u64, info: LOAD_DLL_DEBUG_INFO) []const u8 {
 
     if (info.fUnicode != 0) {
         var wide: [win.MAX_PATH]u16 = undefined;
-        self.readMemory(address, std.mem.sliceAsBytes(wide[0..])) catch return "";
-        const text = std.mem.sliceTo(&wide, 0);
+        const bytes = self.readStringBytes(address, std.mem.sliceAsBytes(wide[0..]));
+        const text = std.mem.sliceTo(wide[0 .. bytes / 2], 0);
+        // A slice as long as the read means no terminator was found before the
+        // readable memory ran out: the path is incomplete, and a truncated path
+        // is a wrong path, not a shorter one.
+        if (text.len == bytes / 2) return "";
         const written = std.unicode.wtf16LeToWtf8(&self.module_path_buffer, text);
         return self.module_path_buffer[0..written];
     }
     var narrow: [win.MAX_PATH]u8 = undefined;
-    self.readMemory(address, &narrow) catch return "";
-    const text = std.mem.sliceTo(&narrow, 0);
+    const bytes = self.readStringBytes(address, narrow[0..]);
+    const text = std.mem.sliceTo(narrow[0..bytes], 0);
+    if (text.len == bytes) return "";
     @memcpy(self.module_path_buffer[0..text.len], text);
     return self.module_path_buffer[0..text.len];
+}
+
+/// Read up to `buffer.len` bytes of a string that lives in the debuggee,
+/// page by page. A single read of the full buffer fails *entirely* when the
+/// string sits near the end of its last mapped page — the loader's path
+/// strings regularly do — so each page is read on its own and a failure just
+/// ends the string early instead of discarding what was already readable.
+/// Returns how many bytes were actually read.
+fn readStringBytes(self: *Self, address: u64, buffer: []u8) usize {
+    const page_size: u64 = 4096;
+    var read: usize = 0;
+    while (read < buffer.len) {
+        const at = address + read;
+        const page_left: usize = @intCast(page_size - (at % page_size));
+        const chunk = @min(page_left, buffer.len - read);
+        self.readMemory(at, buffer[read..][0..chunk]) catch break;
+        read += chunk;
+    }
+    return read;
 }
 
 /// Write a minidump of the debuggee to `path`.
