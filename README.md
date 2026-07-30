@@ -1,5 +1,8 @@
 # Bugzap
 
+> This project was vibe-coded: built end to end in conversation with an AI agent
+> (Claude), including its tests and these documents.
+
 Native debugger for Zig binaries, written in Zig. The core knows nothing about the OS
 and talks to the platform through a narrow boundary, and that is **verified, not just
 claimed**: `zig build check-linux` compiles the entire debugger against a non-Windows
@@ -10,6 +13,9 @@ remaining differences are at the end, in [Limitations](#current-limitations), an
 are concrete.
 
 ## Usage
+
+Requires **Zig 0.16.0** or newer. Windows is the build host; the Linux binaries
+come out of cross-compilation (and run natively, or under WSL).
 
 ```powershell
 zig build
@@ -43,9 +49,13 @@ better than a silent no-op.
 | `next`, `n` | Advances **one line**, stepping over calls |
 | `finish`, `fin` | Runs until the current function returns |
 | `stepi`, `si` | A single machine instruction |
+| `until [loc]`, `advance <loc>` | Runs to a location — or to the function's return, whichever comes first. Bare `until` is "next, but don't go round the loop again" |
+| `return` | Pops the innermost frame without executing the rest of it |
 | `backtrace`, `bt` | Call stack, with inline frames marked. `*` marks the selected frame |
 | `frame <n>`, `f` | Looks at frame n instead of the innermost one, with the registers the unwinder recovered for it |
+| `up` / `down` | Moves the frame selection one caller up or down |
 | `break <loc>`, `b` | Sets a breakpoint. `break <loc> if <expr>` for a conditional one |
+| `tbreak <loc>` | A breakpoint that removes itself once it has stopped the program |
 | `ignore <loc> <n>` | Skips the next n hits of that breakpoint |
 | `logpoint <loc> <msg>` | Prints and **keeps going** instead of stopping; `{expr}` is evaluated |
 | `delete <addr>`, `d` | Removes a breakpoint |
@@ -63,6 +73,8 @@ better than a silent no-op.
 | `funcs [text]` | Searches functions by substring |
 | `regs` | x86-64 register dump |
 | `mem <addr> [len]` | Memory hexdump (64 bytes by default) |
+| `x[/NFU] <addr>` | Examine memory, GDB style: count, format and unit letters in any order |
+| `find <what>` | Searches memory for bytes or text, skipping unreadable pages |
 | `disas [addr] [n]`, `u` | Disassembles, Intel syntax, with the pc marked and targets symbolized |
 | `base` / `entry` | Load address / entry point |
 | `dump <path>` | Writes a minidump of the program (full memory; Windows only) |
@@ -76,7 +88,7 @@ Two notes that save time:
   inlined chunks, which are what actually executes.
 - **In `disas`, a bare number is a count** (`disas 30`), not an address. An address
   carries `0x`, or is `base`/`entry`. The rest of the CLI accepts bare digits as hex
-  (`mem 1000` reads 0x1000), and here the useful reading is the other one.
+  (`mem 1000` reads 0x1000); in `disas`, a count is the reading you actually want.
 
 ### Locations
 
@@ -145,14 +157,14 @@ in practice; the DAP is how a person uses it and the MCP is how an agent does.
 ### MCP mode: let Claude debug for you
 
 [.mcp.json](.mcp.json) already leaves the server registered for this project.
-Twenty-three tools:
+Twenty-seven tools:
 
 | Group | Tools |
 |---|---|
 | Session | `debug_launch`, `debug_attach`, `debug_open_dump`, `debug_write_dump`, `debug_detach` |
-| Execution | `debug_continue`, `debug_step` |
+| Execution | `debug_continue`, `debug_step`, `debug_run_to`, `debug_return` |
 | Breakpoints | `debug_set_breakpoint` (condition, ignore count, logpoint), `debug_clear_breakpoint`, `debug_set_watchpoint`, `debug_clear_watchpoint` |
-| Inspection | `debug_locals`, `debug_backtrace`, `debug_evaluate`, `debug_registers`, `debug_read_memory`, `debug_disassemble`, `debug_threads`, `debug_modules`, `debug_output` |
+| Inspection | `debug_locals`, `debug_backtrace`, `debug_evaluate`, `debug_registers`, `debug_read_memory`, `debug_examine_memory`, `debug_find_memory`, `debug_disassemble`, `debug_threads`, `debug_modules`, `debug_output` |
 | Writing | `debug_set_variable`, `debug_set_register`, `debug_write_memory` |
 
 Each tool responds with text that is already interpretable: `debug_continue` returns
@@ -285,10 +297,12 @@ symbolized. It starts at the pc of the **selected frame**, so `frame 1` and then
 else, which is what keeps a listing from ever showing the debugger's own `0xCC`
 bytes as program code.
 
-An instruction the decoder can **measure** but not **name** (SSE, AVX) comes out as
-`(unknown)` with its bytes. The two are separate answers on purpose: the listing
-stays aligned and all following instructions stay right, which is strictly more
-useful than refusing to print the line. Naming one wrong poisons the whole page.
+SSE, VEX and EVEX instructions are named — Zig compiles to native, so optimized
+float code is full of them. An instruction the decoder can **measure** but not
+**name** (an EVEX form with masks, zmm registers or compressed displacement) comes
+out as `(unknown)` with its bytes. The two are separate answers on purpose: the
+listing stays aligned and all following instructions stay right, which is strictly
+more useful than refusing to print the line. Naming one wrong poisons the whole page.
 
 ## Variables: rendering with Zig semantics
 
@@ -309,7 +323,7 @@ same frame looks like this:
   nothing: ?u32 = null
   shape: main.Shape = .{ .circle = 2.5 }
   message: []const u8 = "hello from the debuggee"
-  list: *ArrayList(u32) = .{ .items = .{ 11, 22 }, .capacity = 33 }
+  list: *ArrayList(u32) = .{ 11, 22 } (len 2, capacity 33)
 ```
 
 - **Enums** by name: `.green`, not `1`.
@@ -323,6 +337,11 @@ same frame looks like this:
 - **Pointers** are followed one level (`-> value`), because Zig passes many
   arguments by reference and you'd see only an address; byte pointers are shown
   as a string.
+- **Stdlib containers** render as what they mean, not as their implementation: an
+  `ArrayList` as a list with `len` and `capacity`, a `HashMap` as `.{ 9 -> 900,
+  7 -> 700 } (size 2)`. A recognizer that isn't sure **doesn't format** and falls
+  back to the structural rendering — a wrong guess would print a plausible list
+  the program never had.
 
 And all of that works **in an optimized build**, which is where it matters:
 
@@ -377,7 +396,7 @@ These aren't debugger bugs, but limits of the information the compiler generates
 | [src/symbols/EhFrame.zig](src/symbols/EhFrame.zig) | Unwinding via `.eh_frame` in ELF, on top of `std`'s CFI VM |
 | [src/session/Session.zig](src/session/Session.zig) | The session DAP and MCP share: results as data, output captured |
 | [src/dap/Server.zig](src/dap/Server.zig) | DAP adapter, with a reader thread so `pause` can get through |
-| [src/mcp/Server.zig](src/mcp/Server.zig) | MCP server: the 23 tools |
+| [src/mcp/Server.zig](src/mcp/Server.zig) | MCP server: the 27 tools |
 | [testee/](testee/) | The test programs: hostile types, threads, a DLL loaded at runtime, one that blows up, one that waits for an attach |
 
 Recommended reading in that order: `Target.zig` (the contract), `windows.zig`
@@ -398,19 +417,19 @@ fields: there's an internal single-step the user must never see.
 ## How it's tested
 
 ```powershell
-zig build test          # 175 unit tests, no processes launched
-zig build integration   # 57 end-to-end cases against the real debugger (1 is a pinned gap)
+zig build test          # unit tests, no processes launched
+zig build integration   # end-to-end cases against the real debugger (1 is a pinned gap)
 zig build check-linux   # compiles everything for Linux: the OS boundary
 zig build linux         # cross-compiles the debugger and its debuggees to zig-out/linux
 ```
 
-The end-to-end tests drive the real binary: **27 through the REPL** comparing exact
-transcripts, **20 through MCP** and **8 through DAP** comparing substrings in order,
-**one that starts a process, attaches, and checks it's still alive afterwards**, and
-**one that crashes a program**, writes a minidump and opens it in a second session
-with no process or handles.
+The end-to-end tests drive the real binary: **through the REPL** comparing exact
+transcripts, **through MCP and DAP** comparing substrings in order, **one that
+starts a process, attaches, and checks it's still alive afterwards**, and **one
+that crashes a program**, writes a minidump and opens it in a second session with
+no process or handles.
 
-And on Linux, actually running in WSL: **160 unit tests** and **12 end-to-end cases**,
+And on Linux, actually running in WSL: the unit suite and its own end-to-end cases,
 one of them against an optimized binary. The details are in
 [TESTING.md](TESTING.md), which collects the traps that already cost time.
 
@@ -433,7 +452,7 @@ is in [PLAN-GAPS.md](PLAN-GAPS.md).
 - **On Linux, DWARF location lists are not read.** A variable whose
   `DW_AT_location` is a loclist is omitted instead of followed. In an optimized build
   that's most of the locals, so there `locals` shows less than what the file says.
-  Omitting is honest, and it is less.
+  Omitting is honest — but it is still less.
 - **On Linux, 28% of inline sites are omitted** — those describing their extent
   with `DW_AT_ranges` instead of `low_pc`/`high_pc`. Measured: 3418 of 12398. They
   are counted in the diagnostics, so a backtrace with fewer source links than the
@@ -445,14 +464,19 @@ is in [PLAN-GAPS.md](PLAN-GAPS.md).
 - **No post-mortem on Linux.** `--open` reads Windows minidumps; the equivalent is
   a core file, and reading it would be a fourth class of target rather than a variant
   of this one. A field crash on Linux can't be opened today.
-- **XMM is unreachable on Windows.** The `CONTEXT` requested doesn't include the FP
-  state, so there are no floats in registers and no variables in TLS.
+- **Variables in TLS are unreachable on Windows.** They live behind the TEB, which
+  is a separate mechanism from the register context, and it isn't followed yet.
 - **A tail call isn't recognized as an epilogue.** `ret` is accepted as terminator
   and `jmp` isn't, on purpose: accepting it would let any unconditional `jmp` in the
   middle of a function pass as an epilogue, where the stack isn't torn down — and
   there, reading `[rsp]` as a return address invents a caller.
-- **The disassembler doesn't name SSE/AVX.** It measures them, and prints them as
-  `(unknown)` with their bytes.
+- **The disassembler suppresses the name — never the length — of EVEX forms it
+  can't render faithfully**: masks, zmm registers, compressed displacement. Those
+  print as `(unknown)` with their bytes, and the listing stays aligned.
 - The debug information can simply **not describe** something: if LLVM didn't emit
   `S_INLINESITE` for an inlined function, there's no registered copy to point a
   breakpoint at, and the debugger can't invent one.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

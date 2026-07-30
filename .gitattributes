@@ -1,0 +1,4 @@
+# Normalize line endings: store LF in the repo, let text files check out
+# as LF everywhere. Zig source is LF by convention, and the toolchain does
+# not care either way.
+* text=auto eol=lf
