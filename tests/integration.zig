@@ -2383,12 +2383,11 @@ const cases = [_]Case{
             // The `__anon_NNNN` suffix is the compiler's counter for anonymous
             // instantiations, not anything about the debugger: it moves whenever
             // the number of generic instantiations in the *whole* compilation
-            // changes. It moved from 2977 to 2980 when `testee/main.zig` grew an
-            // `imageBase` helper so it would stop reading the Windows PEB on
-            // Linux. Pinned rather than normalised anyway, because the point of
-            // this line is that an inlined frame is named at all, and blanking
-            // the name would pass just as happily for `print__anon_0`.
-            "(bugzap) * #0  0xADDR in print__anon_2980 [inlined] at main.zig:309",
+            // changes — including across machines (CI's runner has no AVX-512,
+            // so std instantiates differently than a machine that does). The
+            // harness masks the digits to `__anon_N`; the `print` before the
+            // suffix is the part that is the debugger's answer, and it stays.
+            "(bugzap) * #0  0xADDR in print__anon_N [inlined] at main.zig:309",
             "  #1  0xADDR at main.zig:162 in main",
             "  #2  0xADDR in callMain [inlined] at start.zig:737",
             "  #3  0xADDR at start.zig:485 in WinStartup",
@@ -4310,6 +4309,16 @@ fn normalise(gpa: std.mem.Allocator, raw: []const u8, program: []const u8) ![][]
             }
             if (matchLabelledNumber(line[i..], "pid ")) |len| {
                 try buffer.appendSlice(gpa, "pid PID");
+                i += len;
+                continue;
+            }
+            // The compiler's counter for anonymous instantiations: it moves with
+            // the number of generic instantiations in the *whole* compilation,
+            // which differs across std versions and even CPUs (a machine without
+            // AVX-512 instantiates different std code paths). The name before
+            // the suffix stays — that part is the debugger's answer.
+            if (matchLabelledNumber(line[i..], "__anon_")) |len| {
+                try buffer.appendSlice(gpa, "__anon_N");
                 i += len;
                 continue;
             }
