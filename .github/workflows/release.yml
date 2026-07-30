@@ -56,6 +56,10 @@ jobs:
 
   publish-extension:
     needs: release
+    # Skips (rather than fails) until the VSCE_PAT secret exists — the
+    # Marketplace publisher is pending. Every merge before that still gets its
+    # release; the extension starts publishing the moment the secret lands.
+    if: ${{ secrets.VSCE_PAT != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
