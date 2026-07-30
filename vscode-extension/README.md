@@ -4,11 +4,8 @@ Debug Zig programs with [Bugzap](https://github.com/Vidbar/Bugzap): breakpoints,
 watchpoints, stepping, backtraces with inline frames, and values rendered with
 Zig semantics — even in optimized builds.
 
-**Setup**: put `bugzap` on your PATH (from the
-[releases](https://github.com/Vidbar/Bugzap/releases), or `zig build`), or set
-**Settings → `bugzap.path`**.
-
-**Debug**: press F5.
+The debugger comes bundled — install and press F5. (To use your own build
+instead, set **Settings → `bugzap.path`** or put `bugzap` on the PATH.)
 
 ```json
 {

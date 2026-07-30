@@ -60,6 +60,14 @@ jobs:
             --title "bugzap v$env:VERSION" `
             --notes "Automated release from $env:GITHUB_SHA"
 
+      # The extension bundles the debugger, so the publish job needs these.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries
+          path: |
+            zig-out/bin/bugzap.exe
+            zig-out/linux/bugzap
+
   publish-extension:
     needs: release
     runs-on: ubuntu-latest
@@ -70,8 +78,14 @@ jobs:
         with:
           node-version: 20
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: binaries
+
+      # One VSIX per platform, each carrying its own debugger binary — the
+      # Marketplace hands every machine the right one, and Install just works.
       - name: Publish to the VS Code Marketplace
-        working-directory: vscode-extension
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
@@ -83,4 +97,15 @@ jobs:
             exit 0
           fi
           npm install -g @vscode/vsce
-          vsce publish "$VERSION" --pat "$VSCE_PAT"
+          mkdir vscode-extension/bin
+
+          cp binaries/bin/bugzap.exe vscode-extension/bin/
+          (cd vscode-extension && vsce publish "$VERSION" --target win32-x64 --pat "$VSCE_PAT")
+
+          rm vscode-extension/bin/bugzap.exe
+          cp binaries/linux/bugzap vscode-extension/bin/
+          chmod +x vscode-extension/bin/bugzap
+          # No version argument the second time: the first publish already
+          # stamped package.json, and stamping the same version twice is an
+          # error. Same version, different --target is exactly one release.
+          (cd vscode-extension && vsce publish --target linux-x64 --pat "$VSCE_PAT")

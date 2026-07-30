@@ -6,7 +6,7 @@
   "publisher": "vidbar",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/Vidbar/Bugzap.git" },
-  "files": ["extension.js", "README.md", "LICENSE"],
+  "files": ["extension.js", "README.md", "LICENSE", "bin/"],
   "engines": { "vscode": "^1.75.0" },
   "categories": ["Debuggers"],
   "main": "./extension.js",
@@ -17,8 +17,8 @@
       "properties": {
         "bugzap.path": {
           "type": "string",
-          "default": "bugzap",
-          "description": "Path to the bugzap executable. If it is just a name, it is looked up on the PATH."
+          "default": "",
+          "description": "Path to the bugzap executable. Leave empty to use the binary bundled with the extension (falling back to `bugzap` on the PATH)."
         }
       }
     },

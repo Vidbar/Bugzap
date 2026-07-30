@@ -6,3 +6,6 @@ zig-out/
 *.pdb
 *.obj
 *.exe
+
+# CI stages the bundled debugger here before packaging the VSIX
+vscode-extension/bin/
