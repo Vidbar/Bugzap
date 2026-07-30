@@ -30,11 +30,22 @@ pub fn build(b: *std.Build) void {
     // The same program built the way people actually ship: no frame pointer,
     // optimized. This is where frame-pointer unwinding falls apart, so it is
     // the target the integration suite uses to pin down what Phase 2 must fix.
+    // Pinned to baseline x86-64, not the native CPU: the integration
+    // expectations pin what the optimizer did (inline counts, line flow), and
+    // ReleaseFast codegen changes with the feature set — a machine with
+    // AVX-512 inlines differently than a CI runner without it. The Linux twin
+    // below is already deterministic for the same reason: a cross target
+    // defaults to baseline.
+    const release_target = b.resolveTargetQuery(.{
+        .cpu_arch = .x86_64,
+        .os_tag = .windows,
+        .cpu_model = .baseline,
+    });
     const testee_release = b.addExecutable(.{
         .name = "testee-release",
         .root_module = b.createModule(.{
             .root_source_file = b.path("testee/main.zig"),
-            .target = target,
+            .target = release_target,
             .optimize = .ReleaseFast,
             .omit_frame_pointer = true,
         }),
