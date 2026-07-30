@@ -56,10 +56,6 @@ jobs:
 
   publish-extension:
     needs: release
-    # Skips (rather than fails) until the VSCE_PAT secret exists — the
-    # Marketplace publisher is pending. Every merge before that still gets its
-    # release; the extension starts publishing the moment the secret lands.
-    if: ${{ secrets.VSCE_PAT != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,5 +69,12 @@ jobs:
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
+          # Skip (rather than fail) until the VSCE_PAT secret exists — the
+          # Marketplace publisher is pending. The release half already ran;
+          # the extension starts publishing the moment the secret lands.
+          if [ -z "$VSCE_PAT" ]; then
+            echo "VSCE_PAT is not set; skipping Marketplace publish."
+            exit 0
+          fi
           npm install -g @vscode/vsce
           vsce publish "$VERSION" --pat "$VSCE_PAT"
