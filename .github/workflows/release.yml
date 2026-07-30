@@ -1,0 +1,73 @@
+# On every merge to master: verify, release the binaries, publish the extension.
+#
+# Versioning: 0.1.<run_number>. The run number only ever grows, which is the one
+# property the Marketplace demands; the tag and the extension share the number so
+# a release and the extension published from it can be matched by eye.
+#
+# The Marketplace job needs two things that only exist outside this repo: a
+# publisher matching package.json's "publisher" field, and a VSCE_PAT secret
+# (an Azure DevOps PAT with the Marketplace > Manage scope).
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+env:
+  VERSION: 0.1.${{ github.run_number }}
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+
+      # The gates. Everything the docs promise a contributor, the pipeline
+      # demands too — except the WSL half, which has no runner here.
+      - run: zig build test
+      - run: zig build check-linux
+      - run: zig build integration
+
+      - name: Build release binaries
+        run: |
+          zig build -Doptimize=ReleaseSafe
+          zig build linux -Doptimize=ReleaseSafe
+
+      - name: Package artifacts
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path zig-out/bin/bugzap.exe, zig-out/bin/bugzap.pdb, LICENSE, README.md -DestinationPath dist/bugzap-windows-x64.zip
+          tar -czf dist/bugzap-linux-x64.tar.gz -C zig-out/linux bugzap -C ../.. LICENSE README.md
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$env:VERSION" dist/bugzap-windows-x64.zip dist/bugzap-linux-x64.tar.gz `
+            --title "bugzap v$env:VERSION" `
+            --notes "Automated release from $env:GITHUB_SHA"
+
+  publish-extension:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Publish to the VS Code Marketplace
+        working-directory: vscode-extension
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          npm install -g @vscode/vsce
+          vsce publish "$VERSION" --pat "$VSCE_PAT"

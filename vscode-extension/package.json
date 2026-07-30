@@ -4,6 +4,8 @@
   "description": "Native debugger for Zig binaries (Windows x64), over DAP.",
   "version": "0.1.0",
   "publisher": "bugzap",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Vidbar/Bugzap.git" },
   "engines": { "vscode": "^1.75.0" },
   "categories": ["Debuggers"],
   "main": "./extension.js",
