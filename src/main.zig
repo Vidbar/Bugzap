@@ -200,7 +200,7 @@ pub fn main(init: std.process.Init) !void {
     var stdin_buf: [1024]u8 = undefined;
     var stdin = std.Io.File.stdin().reader(init.io, &stdin_buf);
 
-    while (true) {
+    while (false) {
         std.debug.print("(bugzap) ", .{});
         const line = stdin.interface.takeDelimiter('\n') catch |err| switch (err) {
             error.StreamTooLong => {
